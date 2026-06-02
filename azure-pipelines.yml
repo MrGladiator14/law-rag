@@ -1,0 +1,63 @@
+trigger:
+  - master
+
+variables:
+  azureSubscription: 'Azure for Students'
+  appName: 'RAG-Law'
+  resourceGroup: 'IITGN-4'
+
+stages:
+  - stage: Build
+    displayName: Build stage
+    jobs:
+      - job: Build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UsePythonVersion@0
+            displayName: Install Python 3.12
+            inputs:
+              versionSpec: '3.12'
+
+          - script: |
+              mkdir -p deploy-package
+              cp -r app deploy-package/
+              cp -r knowledgebase deploy-package/
+              cp -r chroma_db deploy-package/
+              cp -r cache deploy-package/
+              cp main.py pyproject.toml requirements.txt run.sh deploy-package/
+              cp .env.example deploy-package/.env
+            displayName: Prepare deployment package
+
+          - task: PublishBuildArtifacts@1
+            displayName: Publish build artifacts
+            inputs:
+              PathtoPublish: 'deploy-package'
+              ArtifactName: 'drop'
+
+  - stage: Deploy
+    displayName: Deploy to Azure App Service
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - job: Deploy
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: DownloadBuildArtifacts@1
+            displayName: Download build artifacts
+            inputs:
+              buildType: 'current'
+              downloadType: 'single'
+              artifactName: 'drop'
+              downloadPath: '$(System.DefaultWorkingDirectory)'
+
+          - task: AzureWebApp@1
+            displayName: Deploy to Azure App Service
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              appName: '$(appName)'
+              resourceGroupName: '$(resourceGroup)'
+              package: '$(System.DefaultWorkingDirectory)/drop'
+              deploymentMethod: 'zip-deploy'
+              startupCommand: 'uvicorn app.main:app --host 0.0.0.0 --port 8000'

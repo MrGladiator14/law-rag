@@ -1,0 +1,12 @@
+langchain-nvidia-ai-endpoints>=1.0
+langchain>=0.3
+langchain-chroma
+langchain-text-splitters
+langchain-core
+pysqlite3-binary
+pypdf
+fastapi>=0.115
+uvicorn[standard]
+python-multipart
+rank-bm25
+python-dotenv
